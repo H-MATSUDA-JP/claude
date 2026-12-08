@@ -376,12 +376,12 @@ document.addEventListener('keydown', e => {
     if (e.repeat && (state === 'start' || state === 'gameover')) return;
     if (state === 'start') {
       state = 'playing';
-      document.getElementById('startScreen').style.display = 'none';
+      GameCommon.show('startScreen', false);
       initGame();
       keys['Space'] = false; // don't fire on the starting keypress
     } else if (state === 'gameover') {
       state = 'playing';
-      document.getElementById('gameOverScreen').style.display = 'none';
+      GameCommon.show('gameOverScreen', false);
       score = 0;
       lives = 3;
       level = 1;
@@ -401,9 +401,9 @@ let touchStartPlayerX = null;
 let touchMoved = false;
 
 if (isTouchDevice) {
-  document.getElementById('controlHint').textContent = 'スライド : 移動　　タップ : 発射（移動中は2本目の指でも発射）';
-  document.getElementById('startHint').textContent = 'TAP TO START';
-  document.getElementById('retryHint').textContent = 'TAP TO RETRY';
+  GameCommon.updateText('controlHint', 'スライド : 移動　　タップ : 発射（移動中は2本目の指でも発射）');
+  GameCommon.updateText('startHint', 'TAP TO START');
+  GameCommon.updateText('retryHint', 'TAP TO RETRY');
 }
 
 function fireBullet() {
@@ -417,11 +417,11 @@ function startGameFromTouch() {
   ensureAudio();
   if (state === 'start') {
     state = 'playing';
-    document.getElementById('startScreen').style.display = 'none';
+    GameCommon.show('startScreen', false);
     initGame();
   } else if (state === 'gameover') {
     state = 'playing';
-    document.getElementById('gameOverScreen').style.display = 'none';
+    GameCommon.show('gameOverScreen', false);
     score = 0;
     lives = 3;
     level = 1;
@@ -569,11 +569,11 @@ function updateMarchSpeed() {
 }
 
 function updateHUD() {
-  document.getElementById('score').textContent = String(score).padStart(4, '0');
-  document.getElementById('hiscore').textContent = String(hiScore).padStart(4, '0');
+  GameCommon.updateText('score', String(score).padStart(4, '0'));
+  GameCommon.updateText('hiscore', String(hiScore).padStart(4, '0'));
   let livesStr = '';
   for (let i = 0; i < lives; i++) livesStr += '▲ ';
-  document.getElementById('lives').textContent = livesStr;
+  GameCommon.updateText('lives', livesStr);
 }
 
 // ── Drawing ──
@@ -977,8 +977,8 @@ function gameOver() {
     hiScore = score;
     hiScore = GameCommon.saveScore('invaderHiScore', hiScore);
   }
-  document.getElementById('finalScore').textContent = String(score).padStart(4, '0');
-  document.getElementById('gameOverScreen').style.display = 'flex';
+  GameCommon.updateText('finalScore', String(score).padStart(4, '0'));
+  GameCommon.show('gameOverScreen', true);
   updateHUD();
 }
 
@@ -1004,6 +1004,8 @@ updateHUD();
 const runtimeLoop = GameCommon.fixedLoop(update, gameLoop, { active: () => state === 'playing' || state === 'dying' });
 GameCommon.onReset(() => runtimeLoop.reset());
 runtimeLoop.start();
+document.getElementById('startScreen').addEventListener('click', () => { if (state === 'start') startGameFromTouch(); });
+document.getElementById('gameOverScreen').addEventListener('click', () => { if (state === 'gameover') startGameFromTouch(); });
 </script>
 </body>
 </html>

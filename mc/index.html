@@ -198,7 +198,7 @@
       <p>都市を守れ！クリック/タップで迎撃ミサイル発射</p>
     </div>
     <div class="hud">
-      <span>SCORE <span id="score">0</span></span>
+      <span>SCORE <span id="score">0</span> / HI <span id="hiscore">0</span></span>
       <span class="hud-center">WAVE <span id="wave">1</span></span>
       <span class="hud-right">AMMO <span id="ammo">30</span></span>
     </div>
@@ -442,7 +442,7 @@
       started = true;
       paused = false;
       document.getElementById('pause-btn').style.display = 'inline-block';
-      document.getElementById('pause-btn').textContent = '⏸';
+      GameCommon.updateText('pause-btn', '⏸');
       waveActive = true;
       enemiesSpawned = 0;
       enemiesToSpawn = getEnemyCount(wave);
@@ -459,9 +459,10 @@
     function getSpawnInterval(w) { return Math.max(15, 70 - w * 4); }
 
     function updateHUD() {
-      document.getElementById('score').textContent = score;
-      document.getElementById('wave').textContent = wave;
-      document.getElementById('ammo').textContent = ammo;
+      GameCommon.updateText('hiscore', Math.max(score, GameCommon.readScore('missileCommandHiScore')));
+      GameCommon.updateText('score', score);
+      GameCommon.updateText('wave', wave);
+      GameCommon.updateText('ammo', ammo);
     }
 
     function showOverlay(title, sub) {
@@ -665,8 +666,8 @@
         GameCommon.saveScore('missileCommandHiScore', score);
         SFX.gameOverSfx();
         showOverlay('THE END', `SCORE  ${score}`);
-        document.getElementById('start-btn').textContent = 'RESTART';
-        document.getElementById('pause-btn').style.display = 'none';
+        GameCommon.updateText('start-btn', 'RESTART');
+        GameCommon.show('pause-btn', false);
         return;
       }
 
@@ -1015,6 +1016,7 @@
     resizeCanvas();
 
     // Initial title screen
+    GameCommon.updateText('hiscore', GameCommon.readScore('missileCommandHiScore'));
     drawTitleScreen();
   </script>
 </body>

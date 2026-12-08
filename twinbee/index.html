@@ -232,9 +232,9 @@ document.addEventListener('keyup', e => { keys[e.code] = false; });
 
 const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 if (isTouchDevice) {
-  document.getElementById('controlHint').textContent = 'スライド : 移動　　触れている間オート連射';
-  document.getElementById('startHint').textContent = 'TAP TO START';
-  document.getElementById('retryHint').textContent = 'TAP TO RETRY';
+  GameCommon.updateText('controlHint', 'スライド : 移動　　触れている間オート連射');
+  GameCommon.updateText('startHint', 'TAP TO START');
+  GameCommon.updateText('retryHint', 'TAP TO RETRY');
 }
 
 let touchActive = false;
@@ -321,16 +321,16 @@ function startGame() {
   bullets = []; enemyBullets = []; enemies = []; clouds = []; bells = [];
   particles = []; popups = [];
   keys['Space'] = false;
-  document.getElementById('startScreen').style.display = 'none';
-  document.getElementById('gameOverScreen').style.display = 'none';
+  GameCommon.show('startScreen', false);
+  GameCommon.show('gameOverScreen', false);
   updateHUD();
   startBgm();
 }
 
 function updateHUD() {
-  document.getElementById('score').textContent = score;
-  document.getElementById('hiscore').textContent = hiScore;
-  document.getElementById('lives').textContent = lives;
+  GameCommon.updateText('score', score);
+  GameCommon.updateText('hiscore', hiScore);
+  GameCommon.updateText('lives', lives);
 }
 
 function addScore(pts) {
@@ -700,8 +700,8 @@ function gameOver() {
     hiScore = score;
     hiScore = GameCommon.saveScore('popbeeHiScore', hiScore);
   }
-  document.getElementById('finalScore').textContent = score;
-  document.getElementById('gameOverScreen').style.display = 'flex';
+  GameCommon.updateText('finalScore', score);
+  GameCommon.show('gameOverScreen', true);
   updateHUD();
 }
 
@@ -932,6 +932,8 @@ updateHUD();
 const runtimeLoop = GameCommon.fixedLoop(update, gameLoop, { active: () => state === 'playing' || state === 'dying' });
 GameCommon.onReset(() => runtimeLoop.reset());
 runtimeLoop.start();
+document.getElementById('startScreen').addEventListener('click', () => { if (state === 'start') startGame(); });
+document.getElementById('gameOverScreen').addEventListener('click', () => { if (state === 'gameover') startGame(); });
 </script>
 </body>
 </html>

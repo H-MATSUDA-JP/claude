@@ -247,6 +247,7 @@
       <div class="panel-box">
         <h3>Score</h3>
         <div class="value" id="score">0</div>
+        <div style="font-size:12px">HI <span id="hiscore">0</span></div>
       </div>
       <div class="panel-box">
         <h3>Level</h3>
@@ -563,9 +564,10 @@
     function drawHold() { drawPieceOnCanvas(hctx, holdCanvas, holdPiece); }
 
     function updateUI() {
-      document.getElementById('score').textContent = score;
-      document.getElementById('level').textContent = level;
-      document.getElementById('lines').textContent = lines;
+      GameCommon.updateText('hiscore', Math.max(score || 0, GameCommon.readScore('tetrisHiScore')));
+      GameCommon.updateText('score', score);
+      GameCommon.updateText('level', level);
+      GameCommon.updateText('lines', lines);
     }
 
     function showGameOver() {
@@ -581,11 +583,11 @@
       text.offsetHeight; // reflow
       text.style.animation = '';
       overlay.style.display = 'flex';
-      document.getElementById('start-btn').textContent = 'RESTART';
+      GameCommon.updateText('start-btn', 'RESTART');
     }
 
     function hideGameOver() {
-      document.getElementById('game-over-overlay').style.display = 'none';
+      GameCommon.show('game-over-overlay', false);
     }
 
     function drop() {

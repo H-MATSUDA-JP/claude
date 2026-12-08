@@ -4,7 +4,6 @@ const fs = require('node:fs');
 require('dotenv').config();
 
 const games = ['tetris', 'mc', 'invader', 'headon', 'twinbee'];
-const upload = ['index.html', 'common', ...games];
 async function uploadPath(client, local, remote) {
   const stat = fs.statSync(local);
   if (stat.isDirectory()) {

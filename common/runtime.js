@@ -43,7 +43,7 @@
   let audio;
   function audioContext() {
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended' && !document.hidden) audio.resume().catch(() => {});
+    if (audio.state === 'suspended' && !document.hidden && !muted) audio.resume().catch(() => {});
     return audio;
   }
   let muted = false;
@@ -66,6 +66,12 @@
       if (audio) (document.hidden || muted ? audio.suspend() : audio.resume()).catch(() => {});
     });
   }
-  root.GameCommon = {fixedLoop, readScore, saveScore, canvasScale, onReset, clearKeys, audioContext, tone, setMuted};
+  function show(id, visible, display = 'flex') {
+    const el = document.getElementById(id); if (el) el.style.display = visible ? display : 'none';
+  }
+  function updateText(id, value) {
+    const el = document.getElementById(id); if (el && el.textContent !== String(value)) el.textContent = value;
+  }
+  root.GameCommon = {show, updateText, fixedLoop, readScore, saveScore, canvasScale, onReset, clearKeys, audioContext, tone, setMuted};
   if (typeof module !== 'undefined') module.exports = root.GameCommon;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

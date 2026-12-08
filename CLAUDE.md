@@ -18,3 +18,7 @@ PC・スマホで開始、再開始、死亡、復帰、得点、タッチ、画
 .env に FTP_HOST、FTP_USER、FTP_PASS、FTP_REMOTE_DIR（絶対パス）、FTP_MODE（implicit または explicit）を設定。
 node deploy.js で証明書検証付きFTPSのみ使用。接続失敗時は設定を確認し、平文FTPを使用しない。
 デプロイ前にバックアップ・リンク確認を実施し、本番確認後に完了とする。
+
+## GitHub Actions
+Game checks: NodeテストとPlaywrightのブラウザ起動テスト。Deploy to Lolipop: 手動実行専用。
+本番環境のGitHub Actions Secretsに FTP_HOST / FTP_USER / FTP_PASS / FTP_REMOTE_DIR / FTP_MODE を登録。認証情報はコミットしない。FTPS対応ホスト名と絶対パスを確認する。

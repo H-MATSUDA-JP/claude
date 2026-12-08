@@ -347,8 +347,8 @@
       ensureAudio();
       gameState = 'playing';
       resetGame();
-      document.getElementById('start-screen').style.display = 'none';
-      document.getElementById('gameover-screen').style.display = 'none';
+      GameCommon.show('start-screen', false);
+      GameCommon.show('gameover-screen', false);
     }
 
     function setupTouch() {
@@ -513,8 +513,8 @@
               hiScore = score;
               hiScore = GameCommon.saveScore('headon_hiscore', hiScore);
             }
-            document.getElementById('final-score').textContent = score;
-            document.getElementById('gameover-screen').style.display = 'flex';
+            GameCommon.updateText('final-score', score);
+            GameCommon.show('gameover-screen', true);
           } else {
             resetPositions();
             gameState = 'playing';
