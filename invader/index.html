@@ -96,6 +96,7 @@
     <p class="blink" id="retryHint">PRESS SPACE TO RETRY</p>
   </div>
 
+<script src="../common/runtime.js"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -106,7 +107,7 @@ const H = canvas.height;
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx;
 function ensureAudio() {
-  if (!audioCtx) audioCtx = new AudioCtx();
+  audioCtx = GameCommon.audioContext();
 }
 
 function playShoot() {
@@ -331,7 +332,7 @@ const invaderPoints = { squid: 30, crab: 20, octopus: 10 };
 // ── Game State ──
 let state = 'start'; // start, playing, dying, gameover
 let score = 0;
-let hiScore = parseInt(localStorage.getItem('invaderHiScore') || '0');
+let hiScore = GameCommon.readScore('invaderHiScore');
 let lives = 3;
 let level = 1;
 let deathTimer = 0;
@@ -372,14 +373,15 @@ document.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space') {
     e.preventDefault();
+    if (e.repeat && (state === 'start' || state === 'gameover')) return;
     if (state === 'start') {
       state = 'playing';
-      document.getElementById('startScreen').style.display = 'none';
+      GameCommon.show('startScreen', false);
       initGame();
       keys['Space'] = false; // don't fire on the starting keypress
     } else if (state === 'gameover') {
       state = 'playing';
-      document.getElementById('gameOverScreen').style.display = 'none';
+      GameCommon.show('gameOverScreen', false);
       score = 0;
       lives = 3;
       level = 1;
@@ -399,9 +401,9 @@ let touchStartPlayerX = null;
 let touchMoved = false;
 
 if (isTouchDevice) {
-  document.getElementById('controlHint').textContent = 'スライド : 移動　　タップ : 発射（移動中は2本目の指でも発射）';
-  document.getElementById('startHint').textContent = 'TAP TO START';
-  document.getElementById('retryHint').textContent = 'TAP TO RETRY';
+  GameCommon.updateText('controlHint', 'スライド : 移動　　タップ : 発射（移動中は2本目の指でも発射）');
+  GameCommon.updateText('startHint', 'TAP TO START');
+  GameCommon.updateText('retryHint', 'TAP TO RETRY');
 }
 
 function fireBullet() {
@@ -415,11 +417,11 @@ function startGameFromTouch() {
   ensureAudio();
   if (state === 'start') {
     state = 'playing';
-    document.getElementById('startScreen').style.display = 'none';
+    GameCommon.show('startScreen', false);
     initGame();
   } else if (state === 'gameover') {
     state = 'playing';
-    document.getElementById('gameOverScreen').style.display = 'none';
+    GameCommon.show('gameOverScreen', false);
     score = 0;
     lives = 3;
     level = 1;
@@ -431,11 +433,12 @@ function startGameFromTouch() {
 // Get canvas-relative scale factor
 function getCanvasScale() {
   const rect = canvas.getBoundingClientRect();
-  return W / rect.width;
+  return GameCommon.canvasScale(canvas, W, H).x;
 }
 
 canvas.addEventListener('touchstart', e => {
   e.preventDefault();
+  if (state !== 'playing') return;
   for (const touch of e.changedTouches) {
     if (moveTouchId === null) {
       // First finger controls movement
@@ -453,7 +456,7 @@ canvas.addEventListener('touchstart', e => {
 canvas.addEventListener('touchmove', e => {
   e.preventDefault();
   for (const touch of e.changedTouches) {
-    if (touch.identifier !== moveTouchId) continue;
+    if (touch.identifier !== moveTouchId || state !== 'playing') continue;
     const dx = touch.clientX - touchStartX;
     const scale = getCanvasScale();
     player.x = touchStartPlayerX + dx * scale;
@@ -466,7 +469,7 @@ function endTouch(e) {
   e.preventDefault();
   for (const touch of e.changedTouches) {
     if (touch.identifier !== moveTouchId) continue;
-    if (!touchMoved) fireBullet();
+    if (e.type !== 'touchcancel' && !touchMoved) fireBullet();
     moveTouchId = null;
     touchStartX = null;
     touchStartPlayerX = null;
@@ -486,6 +489,7 @@ document.getElementById('gameOverScreen').addEventListener('touchend', e => {
   startGameFromTouch();
 });
 
+GameCommon.onReset(() => { GameCommon.clearKeys(keys); moveTouchId = null; touchStartX = touchStartPlayerX = null; touchMoved = false; });
 function initGame() {
   invaders = [];
   const types = ['squid', 'crab', 'crab', 'octopus', 'octopus'];
@@ -565,11 +569,11 @@ function updateMarchSpeed() {
 }
 
 function updateHUD() {
-  document.getElementById('score').textContent = String(score).padStart(4, '0');
-  document.getElementById('hiscore').textContent = String(hiScore).padStart(4, '0');
+  GameCommon.updateText('score', String(score).padStart(4, '0'));
+  GameCommon.updateText('hiscore', String(hiScore).padStart(4, '0'));
   let livesStr = '';
   for (let i = 0; i < lives; i++) livesStr += '▲ ';
-  document.getElementById('lives').textContent = livesStr;
+  GameCommon.updateText('lives', livesStr);
 }
 
 // ── Drawing ──
@@ -971,10 +975,10 @@ function gameOver() {
   stopUfoSound();
   if (score > hiScore) {
     hiScore = score;
-    localStorage.setItem('invaderHiScore', String(hiScore));
+    hiScore = GameCommon.saveScore('invaderHiScore', hiScore);
   }
-  document.getElementById('finalScore').textContent = String(score).padStart(4, '0');
-  document.getElementById('gameOverScreen').style.display = 'flex';
+  GameCommon.updateText('finalScore', String(score).padStart(4, '0'));
+  GameCommon.show('gameOverScreen', true);
   updateHUD();
 }
 
@@ -984,7 +988,6 @@ function gameLoop() {
   ctx.fillRect(0, 0, W, H);
 
   if (state === 'playing' || state === 'dying') {
-    update();
     drawGround();
     drawShields();
     drawInvaders();
@@ -994,11 +997,15 @@ function gameLoop() {
     drawExplosions();
   }
 
-  requestAnimationFrame(gameLoop);
+
 }
 
 updateHUD();
-gameLoop();
+const runtimeLoop = GameCommon.fixedLoop(update, gameLoop, { active: () => state === 'playing' || state === 'dying' });
+GameCommon.onReset(() => runtimeLoop.reset());
+runtimeLoop.start();
+document.getElementById('startScreen').addEventListener('click', () => { if (state === 'start') startGameFromTouch(); });
+document.getElementById('gameOverScreen').addEventListener('click', () => { if (state === 'gameover') startGameFromTouch(); });
 </script>
 </body>
 </html>
