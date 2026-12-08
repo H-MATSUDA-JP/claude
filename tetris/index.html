@@ -295,7 +295,8 @@
     </div>
   </div>
 
-  <script>
+  <script src="../common/runtime.js"></script>
+<script>
     const COLS = 10;
     const ROWS = 20;
     const BLOCK = 28;
@@ -344,22 +345,11 @@
     const SFX = (() => {
       let audioCtx = null;
       function getCtx() {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        audioCtx = GameCommon.audioContext();
         return audioCtx;
       }
       function play(freq, duration, type, vol, freqEnd) {
-        const ctx = getCtx();
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, ctx.currentTime);
-        if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, ctx.currentTime + duration);
-        g.gain.setValueAtTime(vol, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-        osc.connect(g);
-        g.connect(ctx.destination);
-        osc.start(ctx.currentTime);
-        osc.stop(ctx.currentTime + duration);
+        GameCommon.tone(getCtx(), freq, duration, type, vol, 0, freqEnd);
       }
       return {
         move()    { play(300, 0.05, 'square', 0.06); },
@@ -579,6 +569,7 @@
     }
 
     function showGameOver() {
+      GameCommon.saveScore('tetrisHiScore', score);
       SFX.gameOver();
       BGM.stop();
       bgmBtn.textContent = 'BGM: OFF';
@@ -646,10 +637,13 @@
     }
 
     let lastTime = 0;
+    let animId = null;
+    GameCommon.onReset(() => { lastTime = 0; });
 
     function gameLoop(time = 0) {
       if (gameOver || !started) return;
-      if (paused) { requestAnimationFrame(gameLoop); return; }
+      if (paused || document.hidden) { lastTime = time; animId = requestAnimationFrame(gameLoop); return; }
+      if (!lastTime) lastTime = time;
 
       const delta = time - lastTime;
       if (delta > dropInterval) {
@@ -658,10 +652,11 @@
       }
       draw();
       updateUI();
-      requestAnimationFrame(gameLoop);
+      animId = requestAnimationFrame(gameLoop);
     }
 
     function startGame() {
+      if (animId !== null) cancelAnimationFrame(animId);
       board = createBoard();
       score = 0; lines = 0; level = 1;
       dropInterval = 1000;
@@ -676,11 +671,13 @@
       drawHold();
       spawnPiece();
       draw();
-      requestAnimationFrame(gameLoop);
+      animId = requestAnimationFrame(gameLoop);
     }
 
     document.addEventListener('keydown', (e) => {
       if (!started || gameOver) return;
+      if (paused && !['p','P'].includes(e.key)) return;
+      if (e.repeat && ['p','P'].includes(e.key)) return;
       switch (e.key) {
         case 'ArrowLeft':  e.preventDefault(); moveLeft(); break;
         case 'ArrowRight': e.preventDefault(); moveRight(); break;
@@ -776,7 +773,7 @@
 
       return {
         toggle() {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          audioCtx = GameCommon.audioContext();
           if (playing) {
             playing = false;
             clearTimeout(timerId);
@@ -822,7 +819,7 @@
         if (!el) return;
         el.addEventListener('touchstart', function(e) {
           e.preventDefault();
-          if (!started || gameOver) return;
+          if (!started || gameOver || (paused && id !== 't-pause')) return;
           fn();
         }, { passive: false });
       }
@@ -840,7 +837,7 @@
         var el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('click', function(e) {
-          if (!started || gameOver) return;
+          if (!started || gameOver || (paused && id !== 't-pause')) return;
           fn();
         });
       }

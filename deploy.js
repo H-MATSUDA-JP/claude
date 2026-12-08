@@ -1,116 +1,31 @@
-const ftp = require("basic-ftp");
-const path = require("path");
-const fs = require("fs");
+const ftp = require('basic-ftp');
+const path = require('node:path');
+const fs = require('node:fs');
+require('dotenv').config();
 
-// .env を読み込み
-require("dotenv").config();
-
-const IGNORE = [
-  "node_modules",
-  ".git",
-  ".env",
-  ".env.example",
-  "deploy.js",
-  "package.json",
-  "package-lock.json",
-  "CLAUDE.md",
-  ".gitignore",
-  ".claude",
-];
-
-async function uploadDir(client, localDir, remoteDir) {
-  const entries = fs.readdirSync(localDir, { withFileTypes: true });
-  for (const entry of entries) {
-    if (IGNORE.includes(entry.name)) continue;
-
-    const localPath = path.join(localDir, entry.name);
-    const remotePath = remoteDir + "/" + entry.name;
-
-    if (entry.isDirectory()) {
-      await client.ensureDir(remotePath);
-      await uploadDir(client, localPath, remotePath);
-      await client.cd(remoteDir);
-    } else {
-      console.log(`  uploading: ${remotePath}`);
-      await client.uploadFrom(localPath, remotePath);
-    }
+const games = ['tetris', 'mc', 'invader', 'headon', 'twinbee'];
+const upload = ['index.html', 'common', ...games];
+async function uploadPath(client, local, remote) {
+  const stat = fs.statSync(local);
+  if (stat.isDirectory()) {
+    await client.ensureDir(remote);
+    for (const name of fs.readdirSync(local)) await uploadPath(client, path.join(local, name), path.posix.join(remote, name));
+  } else {
+    await client.ensureDir(path.posix.dirname(remote));
+    await client.uploadFrom(local, remote);
+    console.log('uploaded: ' + remote);
   }
 }
-
 async function deploy() {
+  const { FTP_HOST: host, FTP_USER: user, FTP_PASS: password, FTP_REMOTE_DIR: dir, FTP_MODE: mode = 'implicit' } = process.env;
+  if (!host || !user || !password || !dir || !dir.startsWith('/')) throw new Error('FTP_HOST, FTP_USER, FTP_PASS and absolute FTP_REMOTE_DIR are required');
+  if (!['implicit', 'explicit'].includes(mode)) throw new Error('FTP_MODE must be implicit or explicit');
   const client = new ftp.Client();
-  client.ftp.verbose = false;
-
   try {
-    const host = process.env.FTP_HOST;
-    const user = process.env.FTP_USER;
-    const password = process.env.FTP_PASS;
-    const remoteDir = process.env.FTP_REMOTE_DIR || "/";
-
-    if (!host || !user || !password) {
-      console.error("Error: .env に FTP_HOST, FTP_USER, FTP_PASS を設定してください");
-      console.error("  .env.example を参考に .env ファイルを作成してください");
-      process.exit(1);
-    }
-
-    console.log(`Connecting to ${host}...`);
-    await client.access({
-      host,
-      user,
-      password,
-      secure: "implicit",
-      port: 990,
-      secureOptions: { rejectUnauthorized: false },
-    });
-
-    console.log(`Connected! Uploading to ${remoteDir}...`);
-    await client.ensureDir(remoteDir);
-    await uploadDir(client, __dirname, remoteDir);
-
-    console.log("Deploy complete!");
-  } catch (err) {
-    console.error("Deploy failed (implicit FTPS):", err.message);
-    console.log("Retrying with explicit FTPS on port 21...");
-    try {
-      const client2 = new ftp.Client();
-      client2.ftp.verbose = false;
-      await client2.access({
-        host: process.env.FTP_HOST,
-        user: process.env.FTP_USER,
-        password: process.env.FTP_PASS,
-        secure: true,
-        secureOptions: { rejectUnauthorized: false },
-      });
-      const remoteDir = process.env.FTP_REMOTE_DIR || "/";
-      await client2.ensureDir(remoteDir);
-      await uploadDir(client2, __dirname, remoteDir);
-      console.log("Deploy complete! (explicit FTPS)");
-      client2.close();
-    } catch (err2) {
-      console.error("Retry also failed:", err2.message);
-      console.log("Retrying with plain FTP (no encryption)...");
-      try {
-        const client3 = new ftp.Client();
-        client3.ftp.verbose = false;
-        await client3.access({
-          host: process.env.FTP_HOST,
-          user: process.env.FTP_USER,
-          password: process.env.FTP_PASS,
-          secure: false,
-        });
-        const remoteDir = process.env.FTP_REMOTE_DIR || "/";
-        await client3.ensureDir(remoteDir);
-        await uploadDir(client3, __dirname, remoteDir);
-        console.log("Deploy complete! (plain FTP)");
-        client3.close();
-      } catch (err3) {
-        console.error("All attempts failed:", err3.message);
-        process.exit(1);
-      }
-    }
-  } finally {
-    client.close();
-  }
+    await client.access({ host, user, password, secure: mode === 'implicit' ? 'implicit' : true, port: mode === 'implicit' ? 990 : 21, secureOptions: { rejectUnauthorized: true } });
+    // Shared assets first, game pages next, navigation last. Never delete remote-only games.
+    for (const name of ['common', ...games, 'index.html']) await uploadPath(client, path.join(__dirname, name), path.posix.join(dir, name));
+    console.log('Deploy complete (verified FTPS)');
+  } finally { client.close(); }
 }
-
-deploy();
+deploy().catch(error => { console.error('Deploy failed:', error.message); process.exitCode = 1; });

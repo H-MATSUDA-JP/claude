@@ -109,6 +109,7 @@
     <p class="blink" id="retryHint">PRESS SPACE TO RETRY</p>
   </div>
 
+<script src="../common/runtime.js"></script>
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -119,21 +120,10 @@ const H = canvas.height;
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx;
 function ensureAudio() {
-  if (!audioCtx) audioCtx = new AudioCtx();
+  audioCtx = GameCommon.audioContext();
 }
 function beep(freq, dur, type = 'square', vol = 0.1, when = 0) {
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime + when;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t);
-  gain.gain.setValueAtTime(vol, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  osc.start(t);
-  osc.stop(t + dur);
+  GameCommon.tone(audioCtx, freq, dur, type, vol, when);
 }
 function playShoot() { beep(900, 0.06, 'square', 0.05); }
 function playBellHit() { beep(1800, 0.07, 'triangle', 0.12); }
@@ -202,7 +192,7 @@ function stopBgm() {
 // ── Game State ──
 let state = 'start'; // start, playing, dying, gameover
 let score = 0;
-let hiScore = parseInt(localStorage.getItem('popbeeHiScore') || '0');
+let hiScore = GameCommon.readScore('popbeeHiScore');
 let lives = 3;
 let frame = 0;
 let deathTimer = 0;
@@ -236,7 +226,7 @@ const keys = {};
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
-  if (e.code === 'Space' && (state === 'start' || state === 'gameover')) startGame();
+  if (e.code === 'Space' && !e.repeat && (state === 'start' || state === 'gameover')) startGame();
 });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -248,21 +238,25 @@ if (isTouchDevice) {
 }
 
 let touchActive = false;
+let moveTouchId = null;
 let touchLastX = null, touchLastY = null;
 function getScale() {
   const r = canvas.getBoundingClientRect();
-  return W / r.width;
+  return GameCommon.canvasScale(canvas, W, H).x;
 }
 canvas.addEventListener('touchstart', e => {
   e.preventDefault();
-  const t = e.touches[0];
+  if (moveTouchId !== null || state !== 'playing') return;
+  const t = e.changedTouches[0];
+  moveTouchId = t.identifier;
   touchActive = true;
   touchLastX = t.clientX;
   touchLastY = t.clientY;
 }, { passive: false });
 canvas.addEventListener('touchmove', e => {
   e.preventDefault();
-  const t = e.touches[0];
+  const t = Array.from(e.changedTouches).find(t => t.identifier === moveTouchId);
+  if (!t || state !== 'playing') return;
   const s = getScale();
   player.x += (t.clientX - touchLastX) * s;
   player.y += (t.clientY - touchLastY) * s;
@@ -270,9 +264,11 @@ canvas.addEventListener('touchmove', e => {
   touchLastY = t.clientY;
   clampPlayer();
 }, { passive: false });
+function resetTouch() { touchActive = false; moveTouchId = null; touchLastX = touchLastY = null; }
+GameCommon.onReset(() => { GameCommon.clearKeys(keys); resetTouch(); });
 function touchEnd(e) {
   e.preventDefault();
-  if (e.touches.length === 0) { touchActive = false; touchLastX = null; touchLastY = null; }
+  if (Array.from(e.changedTouches).some(t => t.identifier === moveTouchId)) resetTouch();
 }
 canvas.addEventListener('touchend', touchEnd, { passive: false });
 canvas.addEventListener('touchcancel', touchEnd, { passive: false });
@@ -319,6 +315,9 @@ function startGame() {
   player.shot = 1;
   player.barrier = 0;
   player.inv = 0;
+  player.fireCooldown = 0;
+  resetTouch();
+  GameCommon.clearKeys(keys);
   bullets = []; enemyBullets = []; enemies = []; clouds = []; bells = [];
   particles = []; popups = [];
   keys['Space'] = false;
@@ -699,7 +698,7 @@ function gameOver() {
   stopBgm();
   if (score > hiScore) {
     hiScore = score;
-    localStorage.setItem('popbeeHiScore', String(hiScore));
+    hiScore = GameCommon.saveScore('popbeeHiScore', hiScore);
   }
   document.getElementById('finalScore').textContent = score;
   document.getElementById('gameOverScreen').style.display = 'flex';
@@ -917,7 +916,6 @@ function drawPopups() {
 function gameLoop() {
   drawBackground();
   if (state === 'playing' || state === 'dying') {
-    update();
     drawClouds();
     drawEnemies();
     drawBells();
@@ -926,12 +924,14 @@ function gameLoop() {
     drawParticles();
     drawPopups();
   }
-  requestAnimationFrame(gameLoop);
+
 }
 
 initBgClouds();
 updateHUD();
-gameLoop();
+const runtimeLoop = GameCommon.fixedLoop(update, gameLoop, { active: () => state === 'playing' || state === 'dying' });
+GameCommon.onReset(() => runtimeLoop.reset());
+runtimeLoop.start();
 </script>
 </body>
 </html>
